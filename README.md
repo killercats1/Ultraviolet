@@ -65,7 +65,9 @@ pnpm run build
 pnpm start # listens on 0.0.0.0:$PORT (default 8080)
 ```
 
-It is ready for Heroku (`Procfile`, `engines.node`, `packageManager`); Heroku runs the `build` script automatically. It does not include a Wisp/Bare backend or a bare-mux transport, which are needed for proxying to work. See [Ultraviolet-App](https://github.com/titaniumnetwork-dev/Ultraviolet-App) for a complete setup.
+It also runs a [Wisp](https://github.com/MercuryWorkshop/wisp-js) server at `/wisp/` and serves [bare-mux](https://github.com/MercuryWorkshop/bare-mux) and the [epoxy](https://github.com/MercuryWorkshop/EpoxyTransport) transport, so the page at `/` works as a proxy out of the box. Wisp's defaults block connections to private and loopback IPs.
+
+It is ready for Heroku (`Procfile`, `engines.node`, `packageManager`); Heroku runs the `build` script automatically. See [Ultraviolet-App](https://github.com/titaniumnetwork-dev/Ultraviolet-App) for a more complete setup.
 
 ## Documentation
 

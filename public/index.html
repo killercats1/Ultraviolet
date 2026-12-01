@@ -5,43 +5,141 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Ultraviolet</title>
 		<style>
+			:root {
+				color-scheme: light dark;
+			}
+			* {
+				box-sizing: border-box;
+			}
 			body {
 				font-family: system-ui, sans-serif;
-				max-width: 40rem;
-				margin: 2rem auto;
-				padding: 0 1rem;
+				margin: 0;
+				padding: 0 16px;
 				line-height: 1.5;
+			}
+			main {
+				max-width: 40rem;
+				margin: 3rem auto;
+			}
+			form {
+				display: flex;
+				gap: 0.5rem;
+			}
+			input {
+				flex: 1;
+				min-width: 0;
+				font: inherit;
+				padding: 0.5rem 0.75rem;
+			}
+			button {
+				font: inherit;
+				padding: 0.5rem 1rem;
 			}
 			code {
 				background: #8882;
 				padding: 0 0.25em;
 				border-radius: 3px;
 			}
+			#error {
+				color: #d33;
+				white-space: pre-wrap;
+			}
+			#frame {
+				display: none;
+				position: fixed;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
 		</style>
 	</head>
 	<body>
-		<h1>Ultraviolet</h1>
-		<ul>
-			<li>crossOriginIsolated: <code id="coi">…</code></li>
-			<li>SharedArrayBuffer: <code id="sab">…</code></li>
-			<li>Service worker: <code id="sw">…</code></li>
-		</ul>
+		<main>
+			<h1>Ultraviolet</h1>
+			<form id="form">
+				<input
+					id="address"
+					type="text"
+					placeholder="Search or enter a URL"
+					autocomplete="off"
+					autofocus
+				/>
+				<button type="submit">Go</button>
+			</form>
+			<p id="error"></p>
+			<ul>
+				<li>crossOriginIsolated: <code id="coi">…</code></li>
+				<li>SharedArrayBuffer: <code id="sab">…</code></li>
+				<li>Service worker: <code id="sw">…</code></li>
+			</ul>
+		</main>
+		<iframe id="frame" title="Proxied page"></iframe>
+
+		<script src="/baremux/index.js"></script>
+		<script src="/uv.bundle.js"></script>
+		<script src="/uv.config.js"></script>
 		<script>
-			document.getElementById("coi").textContent = String(
-				self.crossOriginIsolated
-			);
-			document.getElementById("sab").textContent =
+			const $ = (id) => document.getElementById(id);
+			$("coi").textContent = String(self.crossOriginIsolated);
+			$("sab").textContent =
 				typeof SharedArrayBuffer === "function" ? "available" : "unavailable";
 
-			const swStatus = document.getElementById("sw");
-			if ("serviceWorker" in navigator) {
-				navigator.serviceWorker
-					.register("/sw.js", { scope: "/" })
-					.then(() => (swStatus.textContent = "registered"))
-					.catch((err) => (swStatus.textContent = "failed: " + err));
-			} else {
-				swStatus.textContent = "unsupported";
+			const wispUrl =
+				(location.protocol === "https:" ? "wss://" : "ws://") +
+				location.host +
+				"/wisp/";
+			const connection = new BareMux.BareMuxConnection("/baremux/worker.js");
+
+			async function registerSW() {
+				if (!("serviceWorker" in navigator)) {
+					throw new Error("Service workers are not supported in this browser.");
+				}
+				await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+				await navigator.serviceWorker.ready;
 			}
+
+			const ready = registerSW().then(
+				() => ($("sw").textContent = "registered"),
+				(err) => {
+					$("sw").textContent = "failed";
+					throw err;
+				}
+			);
+
+			function toUrl(input) {
+				input = input.trim();
+				try {
+					return new URL(input).toString();
+				} catch {}
+				try {
+					const url = new URL("https://" + input);
+					if (url.hostname.includes(".")) return url.toString();
+				} catch {}
+				return "https://duckduckgo.com/?q=" + encodeURIComponent(input);
+			}
+
+			$("form").addEventListener("submit", async (event) => {
+				event.preventDefault();
+				$("error").textContent = "";
+				const input = $("address").value;
+				if (!input.trim()) return;
+				try {
+					await ready;
+					if ((await connection.getTransport()) !== "/epoxy/index.mjs") {
+						await connection.setTransport("/epoxy/index.mjs", [
+							{ wisp: wispUrl },
+						]);
+					}
+					const frame = $("frame");
+					frame.src = __uv$config.prefix + __uv$config.encodeUrl(toUrl(input));
+					frame.style.display = "block";
+				} catch (err) {
+					console.error(err);
+					$("error").textContent = String(err);
+				}
+			});
 		</script>
 	</body>
 </html>

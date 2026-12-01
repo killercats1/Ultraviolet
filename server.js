@@ -10,12 +10,19 @@ import { stat } from "node:fs/promises";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = "0.0.0.0";
+// WebSocket path the browser-side epoxy transport connects to.
+const WISP_PATH = "/wisp/";
+
+// Wisp defaults already block private and loopback IPs, so the proxy can't
+// be used to reach the dyno's internal network.
+logging.set_level(logging.WARN);
 
 export const ISOLATION_HEADERS = {
 	"Cross-Origin-Opener-Policy": "same-origin",
@@ -24,8 +31,16 @@ export const ISOLATION_HEADERS = {
 
 // URL prefix -> directory on disk. Checked in order; first existing file wins.
 const bareMuxDist = dirname(require.resolve("@mercuryworkshop/bare-mux"));
+const epoxyDist = join(
+	__dirname,
+	"node_modules",
+	"@mercuryworkshop",
+	"epoxy-transport",
+	"dist"
+);
 const mounts = [
 	{ prefix: "/baremux/", dir: bareMuxDist },
+	{ prefix: "/epoxy/", dir: epoxyDist },
 	{ prefix: "/", dir: join(__dirname, "public") },
 	// Ultraviolet build output (uv.bundle.js, uv.sw.js, sw.js, ...), served at
 	// the root to match the default paths in uv.config.js.
@@ -129,6 +144,22 @@ const server = createServer(async (req, res) => {
 		console.error(err);
 		if (!res.headersSent) sendText(res, 500, "Internal Server Error");
 		else res.destroy(err);
+	}
+});
+
+// Wisp (WebSocket) endpoint used by the epoxy bare-mux transport. Any other
+// upgrade request is rejected.
+server.on("upgrade", (req, socket, head) => {
+	let pathname;
+	try {
+		pathname = new URL(req.url, "http://localhost").pathname;
+	} catch {
+		pathname = "";
+	}
+	if (pathname === WISP_PATH) {
+		wisp.routeRequest(req, socket, head);
+	} else {
+		socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
 	}
 });
 
