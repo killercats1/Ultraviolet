@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Ultraviolet</title>
+		<style>
+			body {
+				font-family: system-ui, sans-serif;
+				max-width: 40rem;
+				margin: 2rem auto;
+				padding: 0 1rem;
+				line-height: 1.5;
+			}
+			code {
+				background: #8882;
+				padding: 0 0.25em;
+				border-radius: 3px;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>Ultraviolet</h1>
+		<ul>
+			<li>crossOriginIsolated: <code id="coi">…</code></li>
+			<li>SharedArrayBuffer: <code id="sab">…</code></li>
+			<li>Service worker: <code id="sw">…</code></li>
+		</ul>
+		<script>
+			document.getElementById("coi").textContent = String(
+				self.crossOriginIsolated
+			);
+			document.getElementById("sab").textContent =
+				typeof SharedArrayBuffer === "function" ? "available" : "unavailable";
+
+			const swStatus = document.getElementById("sw");
+			if ("serviceWorker" in navigator) {
+				navigator.serviceWorker
+					.register("/sw.js", { scope: "/" })
+					.then(() => (swStatus.textContent = "registered"))
+					.catch((err) => (swStatus.textContent = "failed: " + err));
+			} else {
+				swStatus.textContent = "unsupported";
+			}
+		</script>
+	</body>
+</html>

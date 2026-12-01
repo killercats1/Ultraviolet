@@ -57,7 +57,15 @@ Changes are documented in the [changelog](./CHANGELOG.md).
 
 ## Deployment
 
-This repository can be built, but it can't be deployed to any services. See [Ultraviolet-App](https://github.com/titaniumnetwork-dev/Ultraviolet-App) for a complete and customizable Ultraviolet setup that you can deploy.
+This repository includes a minimal, dependency-free Node.js server (`server.js`) that serves the built Ultraviolet files with cross-origin isolation headers (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`), so `SharedArrayBuffer` is available.
+
+```sh
+pnpm install
+pnpm run build
+pnpm start # listens on 0.0.0.0:$PORT (default 8080)
+```
+
+It is ready for Heroku (`Procfile`, `engines.node`, `packageManager`); Heroku runs the `build` script automatically. It does not include a Wisp/Bare backend or a bare-mux transport, which are needed for proxying to work. See [Ultraviolet-App](https://github.com/titaniumnetwork-dev/Ultraviolet-App) for a complete setup.
 
 ## Documentation
 

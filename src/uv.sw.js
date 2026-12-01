@@ -26,6 +26,11 @@ const cspHeaders = [
 	"x-xss-protection",
 ];
 const emptyMethods = ["GET", "HEAD"];
+// Must match the headers the hosting server sends (see server.js).
+const isolationHeaders = {
+	"cross-origin-opener-policy": "same-origin",
+	"cross-origin-embedder-policy": "credentialless",
+};
 
 class UVServiceWorker extends Ultraviolet.EventEmitter {
 	constructor(config = __uv$config) {
@@ -279,9 +284,10 @@ class UVServiceWorker extends Ultraviolet.EventEmitter {
 			if (requestCtx.headers.accept === "text/event-stream") {
 				responseCtx.headers["content-type"] = "text/event-stream";
 			}
-			if (crossOriginIsolated) {
-				responseCtx.headers["Cross-Origin-Embedder-Policy"] = "require-corp";
-			}
+			// Re-apply the proxy origin's isolation policy (the upstream site's own
+			// COOP/COEP were stripped above) so proxied documents and iframes stay
+			// cross-origin isolated and SharedArrayBuffer keeps working.
+			Object.assign(responseCtx.headers, isolationHeaders);
 
 			this.emit("response", resEvent);
 			if (resEvent.intercepted) return resEvent.returnValue;
@@ -469,9 +475,7 @@ function renderError(err, fetchedURL) {
 	let headers = {
 		"content-type": "text/html",
 	};
-	if (crossOriginIsolated) {
-		headers["Cross-Origin-Embedder-Policy"] = "require-corp";
-	}
+	Object.assign(headers, isolationHeaders);
 
 	return new Response(errorTemplate(String(err), fetchedURL), {
 		status: 500,
